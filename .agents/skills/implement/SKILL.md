@@ -1,6 +1,6 @@
 ---
 name: implement
-description: Implement a GitHub issue end-to-end: fetch the ticket with gh, review and approve a plan, make and validate the changes, and push a branch and create a pull request.
+description: "Implement a GitHub issue end-to-end: fetch the ticket with gh, review and approve a plan, make and validate the changes, and push a branch and create a pull request."
 ---
 
 # Implement a Ticket
