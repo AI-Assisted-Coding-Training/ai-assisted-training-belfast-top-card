@@ -26,13 +26,14 @@ Preflight check: Copilot Chat must reply to `Hello`.
 
 | Path | Contents |
 |---|---|
+| `site/` | Static website, including the deployed `index.html` page |
 | `docs/` | Project documentation, including the [API contract](docs/api-contract.md) |
 | `.agents/skills/` | Agent skills |
 | `AGENTS.md` | Instructions for AI agents working in this repository |
 
 ## Deployment
 
-The application is built as a static site and deployed to GitHub Pages.
+The application is a static site in `site/`. The GitHub Actions workflow at `.github/workflows/deploy.yml` deploys it to GitHub Pages on every push to `main` (including merges) and supports manual runs. Configure the repository's Pages source to use **GitHub Actions**.
 
 ## How we work
 

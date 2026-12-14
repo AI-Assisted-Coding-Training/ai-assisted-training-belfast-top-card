@@ -20,3 +20,9 @@
 - Ask the user before making assumptions about unclear requirements or design decisions.
 - Follow the API contract for now; other design decisions will be made later.
 - Testing, accessibility, and browser-support requirements have not yet been decided. Ask the user when these decisions are needed.
+
+## Deployment
+
+- Keep the static site in `site/` and publish that directory to GitHub Pages.
+- The `.github/workflows/deploy.yml` workflow deploys on every push to `main`, including merges, and can also be run manually.
+- Keep the GitHub Pages repository setting configured to use GitHub Actions as its build and deployment source.
