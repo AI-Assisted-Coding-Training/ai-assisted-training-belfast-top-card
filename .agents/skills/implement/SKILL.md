@@ -32,3 +32,9 @@ Present a concise implementation plan covering the intended changes, acceptance 
 3. Use `gh` to create the pull request against the appropriate base branch. If the base branch is unclear, ask the user. Do not create a duplicate if a pull request for the branch already exists; inspect and report the existing one instead.
 4. Apply `pr-review` to the resulting pull request. Request a reviewer when appropriate and possible, but do not claim a requested review is a submitted review or that the pull request is ready to merge while a requirement is unmet.
 5. Report the pull request link, validation results, and any outstanding requirements or limitations.
+
+## 5. Verify deployment after merge
+
+Creating a pull request does not deploy it. The `.github/workflows/deploy.yml` workflow publishes `site/` when changes are merged to `main`; do not attempt to deploy the pull-request branch directly.
+
+If the pull request is already merged, or the user asks to verify it after merging, find the `Deploy to GitHub Pages` run for the merge commit and report its status and link. If the run failed, inspect its logs. Rerun it once with `gh run rerun <run-id>` only when the failure is a transient Actions or Pages service error, then confirm and report the rerun result. For other failures, report the cause instead of retrying.

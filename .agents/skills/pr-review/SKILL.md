@@ -20,3 +20,7 @@ Apply these checks whenever working with a pull request in this repository.
 3. Before creating a pull request, correct an invalid branch name and provide a description. If a valid branch name cannot be used without changing the branch, ask the user before renaming it.
 4. If there is no qualifying review yet, request one from an appropriate reviewer when possible. Do not claim the requirement is met until the review is submitted.
 5. Summarize which checks passed and which remain outstanding. Do not mark the pull request ready to merge while a requirement is unmet.
+
+## Deployment after merge
+
+Reviewing a pull request does not deploy it. The `.github/workflows/deploy.yml` workflow publishes `site/` when changes are merged to `main`. For an open pull request, report that deployment is pending merge. If the pull request is already merged, or the user asks to verify it after merging, find and report the `Deploy to GitHub Pages` run for the merge commit. If that run failed, inspect its logs and rerun it once with `gh run rerun <run-id>` only for a transient Actions or Pages service error; confirm and report the rerun result. For other failures, report the cause instead of retrying.
