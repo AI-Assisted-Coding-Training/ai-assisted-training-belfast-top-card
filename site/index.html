@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="A very retro coming soon page from the future of 1996.">
-  <title>TOP CARD // Coming Soon!</title>
+  <meta name="description" content="Create and share Planning Poker sessions with your team.">
+  <title>TOP CARD // Planning Poker</title>
   <style>
     :root {
       --ink: #130c2b;
@@ -256,6 +256,60 @@
       transform: rotate(-3deg);
     }
 
+    [hidden] { display: none !important; }
+
+    .entry-content, .session-content { grid-template-columns: 1fr; }
+    .entry-content { max-width: 680px; margin-inline: auto; }
+    .entry-content h2, .session-content h2 { margin: 0 0 10px; }
+    .entry-content p, .session-content p { line-height: 1.55; }
+    .entry-content input { width: 100%; }
+    .entry-content button { margin-top: 12px; }
+    .app-status {
+      min-height: 24px;
+      margin: 0 24px;
+      color: var(--aqua);
+      font: bold 12px "Courier New", monospace;
+      text-align: center;
+    }
+    .app-status[data-kind="error"] { color: #ff9acb; }
+    #retry-button { display: block; margin: 0 auto 10px; }
+    .session-content { padding-top: 12px; }
+    .session-grid {
+      display: grid;
+      grid-template-columns: 1.2fr .8fr;
+      gap: 18px;
+    }
+    .session-grid .window-body { min-height: 170px; }
+    .share-link {
+      display: flex;
+      gap: 8px;
+      margin: 14px 0;
+    }
+    .share-link input { min-width: 0; flex: 1; }
+    .participant-list {
+      margin: 10px 0 0;
+      padding-left: 22px;
+      color: var(--ink);
+      line-height: 1.8;
+    }
+    .participant-list li::marker { color: #a00059; }
+    .organizer-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 2px dashed #b12b8d;
+    }
+    .organizer-controls h3 { flex-basis: 100%; margin: 0; }
+    button:disabled { cursor: not-allowed; opacity: .58; }
+    .session-id {
+      overflow-wrap: anywhere;
+      color: #a00059;
+      font: bold 15px "Courier New", monospace;
+    }
+    .hero h1 { font-size: clamp(3.2rem, 11vw, 6.4rem); }
+
     footer {
       display: flex;
       justify-content: space-between;
@@ -278,94 +332,359 @@
       .hero { padding-inline: 16px; }
       .hero::after { right: -27px; font-size: 65px; }
       footer { flex-direction: column; text-align: center; }
+      .session-grid { grid-template-columns: 1fr; }
+      .share-link { flex-direction: column; }
+      .app-status { margin-inline: 16px; }
     }
   </style>
 </head>
 <body>
   <main class="site-frame">
     <header class="top-bar">
-      <span>TOP CARD // Internet Headquarters</span>
-      <span><strong>Visitors:</strong> 00001996 &nbsp;|&nbsp; Best viewed in Netscape Navigator</span>
+      <span>TOP CARD // Planning Poker</span>
+      <span><strong>Status:</strong> <span id="connection-label">Ready</span></span>
     </header>
 
     <section class="hero" aria-labelledby="page-title">
-      <span class="eyebrow">★ A NEW WEBSITE IS BORN ★</span>
-      <h1 id="page-title">COMING<br>SOON!</h1>
-      <h2>The future of <span>Planning Poker</span> is loading...<br>Grab your team. Pick a card. Make a little magic.</h2>
+      <span class="eyebrow">★ ESTIMATE TOGETHER ★</span>
+      <h1 id="page-title">TOP<br>CARD</h1>
+      <h2>Make room for <span>great estimates.</span><br>Start a session and bring your team along.</h2>
     </section>
 
-    <p class="marquee" aria-label="Announcement"><span>★★★ PLEASE STAND BY ★★★ TOP CARD IS UNDER CONSTRUCTION ★★★ GOOD THINGS TAKE TIME ★★★ PLEASE STAND BY ★★★</span></p>
+    <p class="app-status" id="app-status" role="status" aria-live="polite"></p>
+    <button id="retry-button" type="button" hidden>TRY CONNECTION AGAIN</button>
 
-    <section class="content">
+    <section class="content entry-content" id="entry-view" aria-labelledby="entry-title">
       <article class="window">
-        <div class="window-title">WELCOME.TXT</div>
+        <div class="window-title" id="entry-window-title">NEW_SESSION.EXE</div>
         <div class="window-body">
-          <p><strong class="blink">>>> HELLO, INTERNET FRIEND!</strong></p>
-          <p>We are busy building a bright new place for teams to estimate, collaborate, and absolutely nail their next sprint. It will be <strong>fast</strong>, <strong>friendly</strong>, and packed with good vibes.</p>
-          <p>Our pixel wizards are polishing the final buttons. Check back soon for the grand opening!</p>
-          <div class="details">
-            <div class="detail"><b>♠</b>PLAY FAIR</div>
-            <div class="detail"><b>♥</b>THINK BIG</div>
-            <div class="detail"><b>♣</b>SHIP IT</div>
-          </div>
-          <span class="sticker">100% COOL WEB STUFF</span>
-        </div>
-      </article>
-
-      <aside class="window">
-        <div class="window-title">LAUNCH_COUNTDOWN.EXE</div>
-        <div class="window-body">
-          <div class="countdown" aria-label="Countdown to launch">
-            <div><span id="days">00</span><small>DAYS</small></div>
-            <div><span id="hours">00</span><small>HOURS</small></div>
-            <div><span id="minutes">00</span><small>MINS</small></div>
-            <div><span id="seconds">00</span><small>SECS</small></div>
-          </div>
-          <form id="signup-form">
-            <label for="email">GET A PING WHEN WE LAUNCH:</label>
-            <div class="signup">
-              <input id="email" name="email" type="email" placeholder="you@internet.com" autocomplete="email" required>
-              <button type="submit">SIGN ME UP!</button>
-            </div>
-            <p class="form-note" id="form-note" role="status" aria-live="polite"></p>
+          <h2 id="entry-title">Start an estimation session</h2>
+          <p id="entry-description">Enter your name to create a room. You’ll be connected as its organizer before the share link appears.</p>
+          <p id="home-link-container" hidden><a href="./">Start a new session</a></p>
+          <form id="entry-form">
+            <label for="display-name">YOUR DISPLAY NAME:</label>
+            <input id="display-name" name="name" type="text" maxlength="32" autocomplete="name" required>
+            <button type="submit" id="entry-submit">CREATE SESSION</button>
           </form>
         </div>
-      </aside>
+      </article>
+    </section>
+
+    <section class="content session-content" id="session-view" hidden aria-labelledby="session-title">
+      <div class="session-grid">
+        <article class="window">
+          <div class="window-title">SESSION_ROOM.DAT</div>
+          <div class="window-body">
+            <h2 id="session-title">Estimation session</h2>
+            <p>Session code: <span class="session-id" id="session-id"></span></p>
+            <p id="role-summary"></p>
+            <section id="share-section" hidden aria-labelledby="share-heading">
+              <h3 id="share-heading">Invite your team</h3>
+              <p>Share this link so participants can join the same session.</p>
+              <div class="share-link">
+                <input id="share-url" type="url" aria-label="Session share link" readonly>
+                <button id="copy-link" type="button">COPY LINK</button>
+              </div>
+            </section>
+            <div class="organizer-controls" id="organizer-controls" hidden>
+              <h3>Organizer controls</h3>
+              <button id="reveal-button" type="button">REVEAL VOTES</button>
+              <button id="reset-button" type="button">RESET VOTES</button>
+            </div>
+          </div>
+        </article>
+
+        <aside class="window">
+          <div class="window-title">TEAM_ROSTER.TXT</div>
+          <div class="window-body">
+            <p id="participant-count">Participants: 0</p>
+            <ul class="participant-list" id="participant-list"></ul>
+          </div>
+        </aside>
+      </div>
     </section>
 
     <footer>
-      <span>© 1996–2026 TOP CARD ONLINE</span>
-      <span>Made with <a href="#page-title">HTML</a> &amp; enthusiasm ✦</span>
+      <span>TOP CARD // ESTIMATE TOGETHER</span>
+      <span>Made with HTML &amp; enthusiasm ✦</span>
     </footer>
   </main>
 
   <script>
-    const launchDate = new Date();
-    launchDate.setTime(launchDate.getTime() + 24 * 60 * 60 * 1000);
+    const websocketEndpoint = "wss://planning-poker-backend-ymq7.onrender.com/ws";
+    const roomPattern = /^[a-z0-9]{4,32}(?:-[a-z0-9]{4,32})*$/;
+    const maxReconnectAttempts = 5;
+    const entryView = document.getElementById("entry-view");
+    const sessionView = document.getElementById("session-view");
+    const entryForm = document.getElementById("entry-form");
+    const displayNameInput = document.getElementById("display-name");
+    const appStatus = document.getElementById("app-status");
+    const retryButton = document.getElementById("retry-button");
+    const connectionLabel = document.getElementById("connection-label");
+    const urlParams = new URLSearchParams(window.location.search);
+    const hasRoomInUrl = urlParams.has("room");
+    const roomFromUrl = urlParams.get("room");
+    let activeRoom = null;
+    let activeName = null;
+    let isCreating = false;
+    let userId = null;
+    let roomState = null;
+    let socket = null;
+    let reconnectAttempts = 0;
+    let reconnectTimer = null;
 
-    function updateCountdown() {
-      const remaining = Math.max(0, launchDate - new Date());
-      const values = {
-        days: Math.floor(remaining / 86400000),
-        hours: Math.floor(remaining / 3600000) % 24,
-        minutes: Math.floor(remaining / 60000) % 60,
-        seconds: Math.floor(remaining / 1000) % 60
-      };
-      Object.entries(values).forEach(([id, value]) => {
-        document.getElementById(id).textContent = String(value).padStart(2, "0");
+    function setStatus(message, kind = "info") {
+      appStatus.textContent = message;
+      appStatus.dataset.kind = kind;
+    }
+
+    function setConnectionLabel(message) {
+      connectionLabel.textContent = message;
+    }
+
+    function showEntryError(message) {
+      sessionView.hidden = true;
+      entryView.hidden = false;
+      retryButton.hidden = true;
+      setStatus(message, "error");
+      setConnectionLabel("Ready");
+    }
+
+    function generateRoomId() {
+      if (!window.crypto || typeof window.crypto.getRandomValues !== "function") {
+        throw new Error("Secure random room IDs are not supported by this browser.");
+      }
+
+      const bytes = new Uint8Array(6);
+      window.crypto.getRandomValues(bytes);
+      const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+      return `${hex.slice(0, 4)}-${hex.slice(4, 8)}-${hex.slice(8, 12)}`;
+    }
+
+    function connect() {
+      clearTimeout(reconnectTimer);
+      userId = null;
+      roomState = null;
+      entryView.hidden = true;
+      sessionView.hidden = true;
+      retryButton.hidden = true;
+      setConnectionLabel("Connecting...");
+      setStatus("Connecting to your session...");
+
+      const query = new URLSearchParams({
+        room: activeRoom,
+        name: activeName
+      });
+      let nextSocket;
+      try {
+        nextSocket = new WebSocket(`${websocketEndpoint}?${query}`);
+      } catch (error) {
+        console.error("Could not open the session connection.", error);
+        scheduleReconnect();
+        return;
+      }
+      socket = nextSocket;
+
+      nextSocket.addEventListener("open", () => {
+        if (socket === nextSocket) {
+          setStatus("Connected. Waiting for the session state...");
+        }
+      });
+
+      nextSocket.addEventListener("message", (event) => {
+        if (socket !== nextSocket) return;
+
+        let message;
+        try {
+          message = JSON.parse(event.data);
+        } catch (error) {
+          console.error("Could not parse a server message.", error);
+          setStatus("The server sent an unreadable response. Reconnecting...", "error");
+          nextSocket.close();
+          return;
+        }
+
+        if (!message || typeof message !== "object" || typeof message.type !== "string") {
+          setStatus("The server sent an invalid response. Reconnecting...", "error");
+          nextSocket.close();
+          return;
+        }
+
+        if (message.type === "welcome") {
+          if (typeof message.userId !== "string") {
+            setStatus("The server sent an invalid welcome message. Reconnecting...", "error");
+            nextSocket.close();
+            return;
+          }
+          userId = message.userId;
+          renderSession();
+        } else if (message.type === "state") {
+          if (
+            typeof message.hostId !== "string"
+            || typeof message.revealed !== "boolean"
+            || !Array.isArray(message.users)
+          ) {
+            setStatus("The server sent an invalid session state. Reconnecting...", "error");
+            nextSocket.close();
+            return;
+          }
+          roomState = message;
+          reconnectAttempts = 0;
+          renderSession();
+        } else if (message.type === "error") {
+          if (typeof message.message !== "string") {
+            setStatus("The server sent an invalid error response.", "error");
+          } else {
+            setStatus(message.message, "error");
+          }
+        } else {
+          setStatus("The server sent an unsupported response.", "error");
+        }
+      });
+
+      nextSocket.addEventListener("error", () => {
+        if (socket === nextSocket) {
+          setStatus("Could not connect to the session service.", "error");
+        }
+      });
+
+      nextSocket.addEventListener("close", () => {
+        if (socket !== nextSocket) return;
+        socket = null;
+        userId = null;
+        roomState = null;
+        sessionView.hidden = true;
+        scheduleReconnect();
       });
     }
 
-    updateCountdown();
-    setInterval(updateCountdown, 1000);
+    function scheduleReconnect() {
+      if (reconnectAttempts >= maxReconnectAttempts) {
+        setConnectionLabel("Disconnected");
+        setStatus("Could not reconnect. You can try again when the service is available.", "error");
+        retryButton.hidden = false;
+        return;
+      }
 
-    document.getElementById("signup-form").addEventListener("submit", (event) => {
-      event.preventDefault();
-      const note = document.getElementById("form-note");
-      const email = document.getElementById("email");
-      note.textContent = `VIP list preview: ${email.value} (demo only).`;
-      event.target.reset();
+      const delay = Math.min(1000 * (2 ** reconnectAttempts), 16000);
+      reconnectAttempts += 1;
+      setConnectionLabel("Reconnecting...");
+      setStatus(`Connection lost. Trying again in ${Math.round(delay / 1000)} seconds...`, "error");
+      reconnectTimer = window.setTimeout(connect, delay);
+    }
+
+    function renderSession() {
+      if (!roomState || !userId) return;
+
+      const isHost = roomState.hostId === userId;
+      entryView.hidden = true;
+      sessionView.hidden = false;
+      retryButton.hidden = true;
+      setConnectionLabel("Connected");
+      setStatus(isHost ? "You are the organizer for this session." : "Connected to the session.");
+      document.getElementById("session-id").textContent = activeRoom;
+      document.getElementById("role-summary").textContent = isHost
+        ? "You are the organizer for this session."
+        : "You joined as a participant.";
+
+      const shareSection = document.getElementById("share-section");
+      const shareUrl = document.getElementById("share-url");
+      shareSection.hidden = !isHost;
+      if (isHost) {
+        const url = new URL(window.location.href);
+        url.searchParams.set("room", activeRoom);
+        window.history.replaceState(null, "", url);
+        shareUrl.value = url.href;
+        if (isCreating) {
+          setStatus("Session created. You are the organizer; share the link to invite your team.");
+        }
+      }
+
+      const participants = roomState.users;
+      const participantList = document.getElementById("participant-list");
+      participantList.replaceChildren();
+      participants.forEach((participant) => {
+        if (!participant || typeof participant.name !== "string" || typeof participant.id !== "string") {
+          return;
+        }
+        const item = document.createElement("li");
+        item.textContent = participant.id === roomState.hostId
+          ? `${participant.name} (organizer)`
+          : participant.name;
+        participantList.append(item);
+      });
+      document.getElementById("participant-count").textContent = `Participants: ${participants.length}`;
+      document.getElementById("organizer-controls").hidden = !isHost;
+      document.getElementById("reveal-button").disabled = roomState.revealed;
+      document.getElementById("reset-button").disabled = !roomState.revealed
+        && !participants.some((participant) => participant && participant.hasVoted);
+    }
+
+    function sendHostAction(type) {
+      if (!socket || socket.readyState !== WebSocket.OPEN) {
+        setStatus("Not connected. Please wait while the session reconnects.", "error");
+        return;
+      }
+      socket.send(JSON.stringify({ type }));
+    }
+
+    document.getElementById("copy-link").addEventListener("click", async () => {
+      const shareUrl = document.getElementById("share-url");
+      try {
+        await navigator.clipboard.writeText(shareUrl.value);
+        setStatus("Session link copied. Share it with your team.");
+      } catch (error) {
+        console.error("Could not copy the session link.", error);
+        shareUrl.select();
+        setStatus("Could not copy automatically. Select the link and copy it manually.", "error");
+      }
     });
+
+    document.getElementById("reveal-button").addEventListener("click", () => sendHostAction("reveal"));
+    document.getElementById("reset-button").addEventListener("click", () => sendHostAction("reset"));
+    retryButton.addEventListener("click", () => {
+      reconnectAttempts = 0;
+      connect();
+    });
+
+    entryForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const name = displayNameInput.value.trim();
+      if (name.length < 1 || name.length > 32) {
+        setStatus("Enter a display name between 1 and 32 characters.", "error");
+        displayNameInput.focus();
+        return;
+      }
+
+      try {
+        activeRoom = hasRoomInUrl ? roomFromUrl : generateRoomId();
+      } catch (error) {
+        console.error("Could not create a room ID.", error);
+        showEntryError(error.message);
+        return;
+      }
+      activeName = name;
+      isCreating = !hasRoomInUrl;
+      reconnectAttempts = 0;
+      connect();
+    });
+
+    if (hasRoomInUrl) {
+      if (!roomFromUrl || roomFromUrl.length > 128 || !roomPattern.test(roomFromUrl)) {
+        document.getElementById("entry-title").textContent = "Invalid session link";
+        document.getElementById("entry-description").textContent =
+          "This link does not contain a valid session code. Start a new session from the home page.";
+        document.getElementById("entry-form").hidden = true;
+        document.getElementById("home-link-container").hidden = false;
+        setStatus("The session link is invalid.", "error");
+      } else {
+        document.getElementById("entry-window-title").textContent = "JOIN_SESSION.EXE";
+        document.getElementById("entry-title").textContent = "Join an estimation session";
+        document.getElementById("entry-description").textContent =
+          "Enter your name to join the shared room. Rejoining creates a fresh participant session.";
+        document.getElementById("entry-submit").textContent = "JOIN SESSION";
+      }
+    }
   </script>
 </body>
 </html>
