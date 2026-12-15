@@ -61,6 +61,9 @@ test("create a room, wait for the snapshot and copy the invitation", async ({ pa
   await expect(page).toHaveURL(invite);
   await expect(page.locator("#session-id")).toHaveText(code);
   await expect(page.getByLabel("Session share link")).toHaveValue(invite);
+  await expect(page.locator("#session-qr")).toBeVisible();
+  await expect(page.locator("#session-qr")).toHaveAttribute("aria-label", `Session QR code encoding ${invite}`);
+  await expect(page.locator("#session-qr img")).toBeVisible();
   await page.getByRole("button", { name: "COPY LINK" }).click();
   await expect(page.getByRole("status")).toContainText("Session link copied");
   expect(await page.evaluate(() => window.copied)).toBe(invite);
@@ -177,11 +180,14 @@ test("join as a participant, replace the roster and promote the remaining user",
   await expect(page.getByText("Participants: 2")).toBeVisible();
   await expect(page.getByText("You joined as a participant.")).toBeVisible();
   await expect(page.getByLabel("Session share link")).toBeHidden();
+  await expect(page.locator("#session-qr")).toBeHidden();
   await expect(page.locator("#organizer-controls")).toBeHidden();
   send(state([bob], "b"));
   await expect(roster).toHaveText(["Bob (organizer)"]);
   await expect(page.getByText("Participants: 1")).toBeVisible();
   await expect(page.getByLabel("Session share link")).toHaveValue(page.url());
+  await expect(page.locator("#session-qr")).toBeVisible();
+  await expect(page.locator("#session-qr img")).toBeVisible();
   await expect(page.locator("#organizer-controls")).toBeVisible();
 });
 
