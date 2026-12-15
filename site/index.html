@@ -339,6 +339,17 @@
       color: #a00059;
       font: bold 20px "Courier New", monospace;
     }
+    .vote-list .has-warrior {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 4px 12px;
+      overflow-wrap: anywhere;
+    }
+    .vote-warrior {
+      grid-column: 1 / -1;
+      width: 40px;
+      height: 40px;
+    }
     .organizer-controls {
       display: flex;
       flex-wrap: wrap;
@@ -508,6 +519,17 @@
             <h3 id="round-summary-title">Revealed round results</h3>
             <p id="round-summary-status">No votes submitted.</p>
             <ul class="vote-list" id="vote-list"></ul>
+            <template id="vote-warrior-template">
+              <svg class="vote-warrior" viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">
+                <path fill="#24203c" d="M5 1h6v2h2v3h1v5h-2v2h2v2H2v-2h2v-2H2V6h1V3h2z"/>
+                <path fill="#f35da6" d="M6 2h4v2H6z"/>
+                <path fill="#68e8de" d="M5 4h6v2h2v2H3V6h2z"/>
+                <path fill="#ffd29a" d="M5 8h6v3H5z"/>
+                <path fill="#24203c" d="M6 8h1v1H6zm3 0h1v1H9z"/>
+                <path fill="#68e8de" d="M5 12h6v1h2v1H3v-1h2z"/>
+                <path fill="#fff167" d="M7 12h2v2H7z"/>
+              </svg>
+            </template>
           </div>
         </article>
       </div>
@@ -748,7 +770,9 @@
       voteList.replaceChildren();
 
       if (roomState.revealed) {
-        let revealedVoteCount = 0;
+        const revealedVotes = [];
+        let lowestScore = Infinity;
+        let highestScore = -Infinity;
         participants.forEach((participant) => {
           if (!participant || typeof participant.name !== "string" || typeof participant.id !== "string") {
             return;
@@ -761,16 +785,32 @@
             return;
           }
 
+          const text = value.trim();
+          const score = /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(text) ? Number(text) : NaN;
+          if (Number.isFinite(score)) {
+            lowestScore = Math.min(lowestScore, score);
+            highestScore = Math.max(highestScore, score);
+          }
+          revealedVotes.push({ participant, value, score });
+        });
+
+        const showWarriors = highestScore - lowestScore > 3;
+        const warriorTemplate = document.getElementById("vote-warrior-template");
+        revealedVotes.forEach(({ participant, value, score }) => {
           const item = document.createElement("li");
           const name = document.createElement("span");
           const vote = document.createElement("strong");
           name.textContent = participant.name;
           vote.textContent = value;
+          if (showWarriors && (score === lowestScore || score === highestScore)) {
+            item.classList.add("has-warrior");
+            item.append(warriorTemplate.content.cloneNode(true));
+          }
           item.append(name, vote);
           voteList.append(item);
-          revealedVoteCount += 1;
         });
 
+        const revealedVoteCount = revealedVotes.length;
         roundSummaryStatus.textContent = revealedVoteCount === 0
           ? "No votes submitted."
           : `${revealedVoteCount} vote${revealedVoteCount === 1 ? "" : "s"} revealed.`;

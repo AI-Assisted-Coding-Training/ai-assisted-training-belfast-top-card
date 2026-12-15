@@ -259,6 +259,7 @@ test("voting and revealed results follow successive snapshots", async ({ page })
   send(state([{ ...alice, hasVoted: true }, { ...bob, hasVoted: true }], "a", { a: "5", b: "8" }));
   await expect(summary).toBeVisible();
   await expect(summary.locator("li")).toHaveText(["Alice5", "Bob8"]);
+  await expect(summary.locator(".vote-warrior")).toHaveCount(0);
   for (const card of await cards.all()) await expect(card).toBeDisabled();
   send(state([{ ...bob, hasVoted: true }], "b", { b: "8" }));
   await expect(summary.locator("li")).toHaveText(["Bob8"]);
@@ -266,6 +267,35 @@ test("voting and revealed results follow successive snapshots", async ({ page })
   await expect(summary).toBeHidden();
   await expect(summary.locator("li")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "5", exact: true })).toBeEnabled();
+});
+
+test("show warriors above tied extreme scores only after reveal and clear them on reset", async ({ page }) => {
+  await enter(page);
+  welcome();
+  const users = [
+    alice, bob, { id: "c", name: "Charlie" }, { id: "d", name: "Dana" }, { id: "e", name: "Em" }
+  ].map(user => ({ ...user, hasVoted: true }));
+  send(state(users));
+
+  const summary = page.locator("#round-summary");
+  const warriors = summary.locator(".vote-warrior");
+  await expect(page.getByRole("button", { name: "RESET VOTES" })).toBeEnabled();
+  await expect(warriors).toHaveCount(0);
+
+  send(state(users, "a", { a: "1", b: "5", c: "3", d: "5", e: "skip" }));
+  await expect(summary.locator("li")).toHaveText(["Alice1", "Bob5", "Charlie3", "Dana5", "Emskip"]);
+  await expect(summary.locator("li").filter({ has: page.locator(".vote-warrior") }))
+    .toHaveText(["Alice1", "Bob5", "Dana5"]);
+  for (const warrior of await warriors.all()) {
+    await expect(warrior).toBeVisible();
+    const picture = await warrior.boundingBox();
+    const name = await warrior.locator("+ span").boundingBox();
+    expect(picture.y + picture.height).toBeLessThanOrEqual(name.y);
+  }
+
+  send(state(users.map(user => ({ ...user, hasVoted: false }))));
+  await expect(summary).toBeHidden();
+  await expect(warriors).toHaveCount(0);
 });
 
 test("surface service and unsupported responses without leaving the session", async ({ page }) => {

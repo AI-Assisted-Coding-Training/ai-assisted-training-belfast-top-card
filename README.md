@@ -8,7 +8,9 @@ A web application for agile estimation. Team members join a shared room, vote pr
 - **Backend** — an existing service, maintained separately. The frontend talks to it over WebSocket as described in the [API contract](docs/api-contract.md).
 - **Scope** — features, UI and behaviour are defined in the project backlog. Epics, stories and acceptance criteria are the source of truth for what the application does.
 
-After reveal, the current organizer can select **Reset votes**. Once the server confirms the reset, the previous results clear and participants can vote privately in the next round.
+After reveal, a warrior illustration appears above the names of the lowest and highest numeric voters (including ties) if their scores differ by more than 3 points. Skip and other nonnumeric votes do not count toward the difference.
+
+The current organizer can then select **Reset votes**. Once the server confirms the reset, the previous results clear and participants can vote privately in the next round.
 
 ## Prerequisites
 
