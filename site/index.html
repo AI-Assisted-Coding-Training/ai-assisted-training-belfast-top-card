@@ -363,7 +363,7 @@
           <p id="home-link-container" hidden><a href="./">Start a new session</a></p>
           <form id="entry-form">
             <label for="display-name">YOUR DISPLAY NAME:</label>
-            <input id="display-name" name="name" type="text" maxlength="32" autocomplete="name" required>
+            <input id="display-name" name="name" type="text" autocomplete="name" required>
             <button type="submit" id="entry-submit">CREATE SESSION</button>
           </form>
         </div>
@@ -602,14 +602,24 @@
 
       const participants = roomState.users;
       const participantList = document.getElementById("participant-list");
+      const nameCounts = new Map();
+      participants.forEach((participant) => {
+        if (participant && typeof participant.name === "string") {
+          nameCounts.set(participant.name, (nameCounts.get(participant.name) || 0) + 1);
+        }
+      });
       participantList.replaceChildren();
       participants.forEach((participant) => {
         if (!participant || typeof participant.name !== "string" || typeof participant.id !== "string") {
           return;
         }
         const item = document.createElement("li");
-        item.textContent = participant.id === roomState.hostId
-          ? `${participant.name} (organizer)`
+        const labels = [];
+        if (nameCounts.get(participant.name) > 1) labels.push(`ID: ${participant.id}`);
+        if (participant.id === userId) labels.push("you");
+        if (participant.id === roomState.hostId) labels.push("organizer");
+        item.textContent = labels.length
+          ? `${participant.name} (${labels.join(", ")})`
           : participant.name;
         participantList.append(item);
       });
