@@ -70,19 +70,25 @@ test("select the invitation for manual copying when clipboard access fails", asy
   expect(await page.evaluate(() => window.getSelection().toString())).toBe(page.url());
 });
 
-test("reject blank names and limit input to 32 characters", async ({ page }) => {
-  await page.goto("/");
+test("reject blank or overlong names and accept 32 characters after trimming", async ({ page }) => {
+  await page.goto(`/?room=${room}`);
   const name = page.getByLabel("Your display name");
-  await page.getByRole("button", { name: "CREATE SESSION" }).click();
+  await page.getByRole("button", { name: "JOIN SESSION" }).click();
   await expect(name).toBeFocused();
   await name.fill("   ");
   await name.press("Enter");
   await expect(page.getByRole("status")).toContainText("between 1 and 32");
   expect(sockets).toHaveLength(0);
   await name.fill("a".repeat(33));
-  await expect(name).toHaveValue("a".repeat(32));
   await name.press("Enter");
+  await expect(page.getByRole("status")).toContainText("between 1 and 32");
+  expect(sockets).toHaveLength(0);
+  const validName = "a".repeat(32);
+  await name.fill(` ${validName} `);
+  await name.press("Enter");
+  await expect(page.getByRole("status")).toContainText("Waiting for the session state");
   await expect.poll(() => sockets.length).toBe(1);
+  expect(new URL(sockets[0].url()).searchParams.get("name")).toBe(validName);
 });
 
 test("invalid invitations offer a route back home without connecting", async ({ page }) => {
@@ -140,14 +146,45 @@ test("organizer sends reveal and reset actions and follows server state", async 
   await reveal.click();
   await expect.poll(() => actions).toEqual([{ type: "reveal" }]);
   send(state([voted], "a", { a: "5" }));
+  const summary = page.locator("#round-summary");
+  await expect(summary.locator("li")).toHaveText(["Alice5"]);
   await expect(reveal).toBeDisabled();
   await reset.click();
   await expect.poll(() => actions).toEqual([{ type: "reveal" }, { type: "reset" }]);
+  await expect(summary).toBeVisible();
+  await expect(page.getByRole("button", { name: "5", exact: true })).toBeDisabled();
   send(state([alice]));
+  await expect(summary).toBeHidden();
+  await expect(summary.locator("li")).toHaveCount(0);
   await expect(reset).toBeDisabled();
   await expect(reveal).toBeEnabled();
   send(state([alice], "a", {}));
   await expect(reset).toBeEnabled();
+});
+
+test("a participant cannot reset but can vote privately in the next round", async ({ page }) => {
+  await enter(page, "Bob", room);
+  welcome("b");
+  const bobVoted = { ...bob, hasVoted: true };
+  const summary = page.locator("#round-summary");
+  send(state([alice, bobVoted], "a", { b: "8" }));
+  await expect(summary.locator("li")).toHaveText(["Bob8"]);
+  await expect(page.getByRole("button", { name: "RESET VOTES" })).toBeHidden();
+  await page.locator("#reset-button").dispatchEvent("click");
+  await expect(page.getByRole("status")).toContainText("Only the organizer can reset votes.");
+
+  send(state([alice, bob]));
+  await expect(summary).toBeHidden();
+  await expect(summary.locator("li")).toHaveCount(0);
+  await expect(page.getByText("Choose a card or skip.", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "3", exact: true }).click();
+  await expect.poll(() => actions).toEqual([{ type: "vote", value: "3" }]);
+  send(state([alice, bobVoted]));
+  await expect(page.getByText("Your vote is submitted. You can change it before reveal.")).toBeVisible();
+  await expect(summary).toBeHidden();
+  await expect(summary.locator("li")).toHaveCount(0);
+  send(state([alice, bobVoted], "a", { b: "3" }));
+  await expect(summary.locator("li")).toHaveText(["Bob3"]);
 });
 
 test("voting and revealed results follow successive snapshots", async ({ page }) => {
