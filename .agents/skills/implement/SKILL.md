@@ -1,6 +1,6 @@
 ---
 name: implement
-description: "Implement a GitHub issue end-to-end: fetch the ticket with gh, review and approve a plan, make and validate the changes, and push a branch and create a pull request."
+description: "Implement a GitHub issue end-to-end: fetch the ticket with gh, review and approve a plan, make, review, and validate the changes, and push a branch and create a pull request."
 ---
 
 # Implement a Ticket
@@ -23,7 +23,8 @@ Present a concise implementation plan covering the intended changes, acceptance 
 1. Check the worktree and current branch. Preserve any pre-existing changes; do not include unrelated changes in the commit. If changes overlap in a way that cannot be safely separated, ask the user how to proceed.
 2. Work on a branch satisfying the `pr-review` branch naming requirement, using the issue number. Do not rename or switch a branch in a way that risks existing work; ask the user if the safe approach is unclear.
 3. Implement the approved plan, following repository conventions. Update directly related documentation and tests as appropriate.
-4. Run relevant existing checks and verify the ticket's acceptance criteria. Report failures or checks that could not be run; do not claim they passed. Ask the user when testing or other requirements need a decision that the repository has not already made.
+4. Before validation, launch a read-only code-review subagent using Claude Opus 5.5. Give it the ticket acceptance criteria, the intended diff (including relevant untracked files), and repository instructions; require it to follow `.agents/skills/code-review/SKILL.md` and return prioritized, actionable findings and validation limitations. Wait for its result before continuing. Address its findings, or explain to the user why a finding is not addressed. After making any changes in response, repeat the code-review process on the updated changes and rerun relevant checks. Continue this review-and-fix cycle until the review has no outstanding findings.
+5. Run relevant existing checks and verify the ticket's acceptance criteria. Report failures or checks that could not be run; do not claim they passed. Ask the user when testing or other requirements need a decision that the repository has not already made.
 
 ## 4. Push and create the pull request
 
