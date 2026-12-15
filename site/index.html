@@ -293,6 +293,31 @@
       line-height: 1.8;
     }
     .participant-list li::marker { color: #a00059; }
+    .round-summary {
+      grid-column: 1 / -1;
+    }
+    .round-summary[hidden] { display: none; }
+    .vote-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin: 10px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+    .vote-list li {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 10px;
+      border: 2px solid var(--ink);
+      background: #fffdf7;
+    }
+    .vote-list strong {
+      color: #a00059;
+      font: bold 20px "Courier New", monospace;
+    }
     .organizer-controls {
       display: flex;
       flex-wrap: wrap;
@@ -438,6 +463,15 @@
             <ul class="participant-list" id="participant-list"></ul>
           </div>
         </aside>
+
+        <article class="window round-summary" id="round-summary" hidden aria-labelledby="round-summary-title">
+          <div class="window-title">ROUND_RESULTS.TXT</div>
+          <div class="window-body">
+            <h3 id="round-summary-title">Revealed round results</h3>
+            <p id="round-summary-status">No votes submitted.</p>
+            <ul class="vote-list" id="vote-list"></ul>
+          </div>
+        </article>
       </div>
     </section>
 
@@ -560,6 +594,10 @@
             typeof message.hostId !== "string"
             || typeof message.revealed !== "boolean"
             || !Array.isArray(message.users)
+            || (message.revealed
+              && (!message.votes
+                || typeof message.votes !== "object"
+                || Array.isArray(message.votes)))
           ) {
             setStatus("The server sent an invalid session state. Reconnecting...", "error");
             nextSocket.close();
@@ -661,6 +699,41 @@
       document.getElementById("reveal-button").disabled = roomState.revealed;
       document.getElementById("reset-button").disabled = !roomState.revealed
         && !participants.some((participant) => participant && participant.hasVoted);
+
+      const roundSummary = document.getElementById("round-summary");
+      const voteList = document.getElementById("vote-list");
+      const roundSummaryStatus = document.getElementById("round-summary-status");
+      roundSummary.hidden = !roomState.revealed;
+      voteList.replaceChildren();
+
+      if (roomState.revealed) {
+        let revealedVoteCount = 0;
+        participants.forEach((participant) => {
+          if (!participant || typeof participant.name !== "string" || typeof participant.id !== "string") {
+            return;
+          }
+          if (!Object.prototype.hasOwnProperty.call(roomState.votes, participant.id)) {
+            return;
+          }
+          const value = roomState.votes[participant.id];
+          if (typeof value !== "string") {
+            return;
+          }
+
+          const item = document.createElement("li");
+          const name = document.createElement("span");
+          const vote = document.createElement("strong");
+          name.textContent = participant.name;
+          vote.textContent = value;
+          item.append(name, vote);
+          voteList.append(item);
+          revealedVoteCount += 1;
+        });
+
+        roundSummaryStatus.textContent = revealedVoteCount === 0
+          ? "No votes submitted."
+          : `${revealedVoteCount} vote${revealedVoteCount === 1 ? "" : "s"} revealed.`;
+      }
 
       const ownUser = participants.find((participant) => participant && participant.id === userId);
       const voteButtons = Array.from(document.querySelectorAll(".vote-card"));

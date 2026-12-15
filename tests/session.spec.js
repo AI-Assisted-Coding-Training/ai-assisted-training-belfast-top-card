@@ -150,6 +150,30 @@ test("organizer sends reveal and reset actions and follows server state", async 
   await expect(reset).toBeEnabled();
 });
 
+test("voting and revealed results follow successive snapshots", async ({ page }) => {
+  await enter(page);
+  welcome();
+  send(state([alice, bob]));
+  const summary = page.locator("#round-summary");
+  const cards = page.locator(".vote-card");
+  await expect(summary).toBeHidden();
+  await page.getByRole("button", { name: "5", exact: true }).click();
+  await expect.poll(() => actions).toEqual([{ type: "vote", value: "5" }]);
+  send(state([{ ...alice, hasVoted: true }, { ...bob, hasVoted: true }]));
+  await expect(page.getByText("Your vote is submitted. You can change it before reveal.")).toBeVisible();
+  await expect(summary).toBeHidden();
+  send(state([{ ...alice, hasVoted: true }, { ...bob, hasVoted: true }], "a", { a: "5", b: "8" }));
+  await expect(summary).toBeVisible();
+  await expect(summary.locator("li")).toHaveText(["Alice5", "Bob8"]);
+  for (const card of await cards.all()) await expect(card).toBeDisabled();
+  send(state([{ ...bob, hasVoted: true }], "b", { b: "8" }));
+  await expect(summary.locator("li")).toHaveText(["Bob8"]);
+  send(state([bob], "b"));
+  await expect(summary).toBeHidden();
+  await expect(summary.locator("li")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "5", exact: true })).toBeEnabled();
+});
+
 test("surface service and unsupported responses without leaving the session", async ({ page }) => {
   await enter(page);
   welcome();
