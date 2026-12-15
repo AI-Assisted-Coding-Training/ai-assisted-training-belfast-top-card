@@ -19,7 +19,7 @@
 
 - Ask the user before making assumptions about unclear requirements or design decisions.
 - Follow the API contract for now; other design decisions will be made later.
-- Testing, accessibility, and browser-support requirements have not yet been decided. Ask the user when these decisions are needed.
+- Run `/test` before creating a pull request. Playwright uses Chromium with simulated WebSocket responses; this does not define browser support. Ask about new testing, accessibility or browser-support requirements when needed.
 
 ## Deployment
 
