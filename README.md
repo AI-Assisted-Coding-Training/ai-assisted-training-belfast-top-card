@@ -22,11 +22,30 @@ Preflight check: Copilot Chat must reply to `Hello`.
 2. Open it in VS Code.
 3. Open Copilot Chat and start working with the agent.
 
+## Browser regression tests
+
+Install Node.js LTS with npm and Python 3. From the repository root:
+
+```sh
+npm ci
+npx playwright install chromium
+npm test
+```
+
+Playwright starts and stops a local server on `127.0.0.1:4173` (keep this port
+free). Chromium runs against `site/` with simulated WebSocket responses, not
+the live backend. No test dependencies are deployed. Run `npm test -- --headed`
+to watch the browser.
+
+Use `/test` for a full run and summary. `/implement` requires every test to
+pass before opening a pull request. A filtered or skipped run does not count.
+
 ## Project structure
 
 | Path | Contents |
 |---|---|
 | `site/` | Static website, including the deployed `index.html` page |
+| `tests/` | Playwright browser regression tests |
 | `docs/` | Project documentation, including the [API contract](docs/api-contract.md) |
 | `.agents/skills/` | Agent skills |
 | `AGENTS.md` | Instructions for AI agents working in this repository |

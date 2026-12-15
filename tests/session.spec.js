@@ -1,0 +1,245 @@
+const { test, expect } = require("@playwright/test");
+
+const alice = { id: "a", name: "Alice", hasVoted: false };
+const bob = { id: "b", name: "Bob", hasVoted: false };
+const room = "abcd-1234";
+
+function state(users, hostId = "a", votes = null) {
+  return { type: "state", hostId, users, revealed: votes !== null, votes };
+}
+
+let sockets;
+let actions;
+
+test.beforeEach(async ({ page }) => {
+  sockets = [];
+  actions = [];
+  await page.routeWebSocket(/.*/, socket => {
+    socket.onMessage(data => actions.push(JSON.parse(data)));
+    sockets.push(socket);
+  });
+});
+
+async function enter(page, name = "Alice", code = null) {
+  await page.goto(code === null ? "/" : `/?room=${code}`);
+  await page.getByLabel("Your display name").fill(name);
+  await page.getByRole("button", { name: code === null ? "CREATE SESSION" : "JOIN SESSION" }).click();
+  await expect(page.getByRole("status")).toContainText("Waiting for the session state");
+  const url = new URL(sockets[0].url());
+  expect(url.origin + url.pathname).toBe("wss://planning-poker-backend-ymq7.onrender.com/ws");
+  expect(url.searchParams.get("name")).toBe(name.trim());
+  if (code !== null) expect(url.searchParams.get("room")).toBe(code);
+  return url.searchParams.get("room");
+}
+
+function send(message) {
+  sockets.at(-1).send(JSON.stringify(message));
+}
+
+function welcome(userId = "a") {
+  send({ type: "welcome", userId });
+}
+
+test("create a room, wait for the snapshot and copy the invitation", async ({ page, baseURL }) => {
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = async text => { window.copied = text; };
+  });
+  const code = await enter(page, "  A & B  ");
+  expect(code).toMatch(/^[a-f0-9]{4}(-[a-f0-9]{4}){2}$/);
+  welcome();
+  await expect(page.getByLabel("Session share link")).toBeHidden();
+  send(state([{ ...alice, name: "A & B" }]));
+  const invite = `${baseURL}/?room=${code}`;
+  await expect(page).toHaveURL(invite);
+  await expect(page.locator("#session-id")).toHaveText(code);
+  await expect(page.getByLabel("Session share link")).toHaveValue(invite);
+  await page.getByRole("button", { name: "COPY LINK" }).click();
+  await expect(page.getByRole("status")).toContainText("Session link copied");
+  expect(await page.evaluate(() => window.copied)).toBe(invite);
+});
+
+test("select the invitation for manual copying when clipboard access fails", async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = async () => { throw new Error("Denied"); };
+  });
+  await enter(page);
+  welcome();
+  send(state([alice]));
+  await page.getByRole("button", { name: "COPY LINK" }).click();
+  await expect(page.getByRole("status")).toContainText("copy it manually");
+  expect(await page.evaluate(() => window.getSelection().toString())).toBe(page.url());
+});
+
+test("reject blank names and limit input to 32 characters", async ({ page }) => {
+  await page.goto("/");
+  const name = page.getByLabel("Your display name");
+  await page.getByRole("button", { name: "CREATE SESSION" }).click();
+  await expect(name).toBeFocused();
+  await name.fill("   ");
+  await name.press("Enter");
+  await expect(page.getByRole("status")).toContainText("between 1 and 32");
+  expect(sockets).toHaveLength(0);
+  await name.fill("a".repeat(33));
+  await expect(name).toHaveValue("a".repeat(32));
+  await name.press("Enter");
+  await expect.poll(() => sockets.length).toBe(1);
+});
+
+test("invalid invitations offer a route back home without connecting", async ({ page }) => {
+  for (const code of ["", "abc", "ABCD", "abcd--1234", "a".repeat(33), "abcd-".repeat(25) + "abcd"]) {
+    await page.goto(`/?room=${code}`);
+    await expect(page.getByRole("heading", { name: "Invalid session link" })).toBeVisible();
+    await expect(page.getByLabel("Your display name")).toBeHidden();
+  }
+  await page.getByRole("link", { name: "Start a new session" }).click();
+  await expect(page.getByRole("button", { name: "CREATE SESSION" })).toBeVisible();
+  expect(sockets).toHaveLength(0);
+});
+
+test("room creation fails visibly without secure randomness", async ({ page }) => {
+  await page.addInitScript(() => { window.crypto.getRandomValues = undefined; });
+  await page.goto("/");
+  await page.getByLabel("Your display name").fill("Alice");
+  await page.getByRole("button", { name: "CREATE SESSION" }).click();
+  await expect(page.getByRole("status")).toContainText("Secure random room IDs");
+  expect(sockets).toHaveLength(0);
+});
+
+test("join as a participant, replace the roster and promote the remaining user", async ({ page }) => {
+  await enter(page, "Bob", room);
+  welcome("b");
+  send(state([alice, bob]));
+  const roster = page.getByRole("listitem");
+  await expect(roster).toHaveText(["Alice (organizer)", "Bob"]);
+  await expect(page.getByText("Participants: 2")).toBeVisible();
+  await expect(page.getByText("You joined as a participant.")).toBeVisible();
+  await expect(page.getByLabel("Session share link")).toBeHidden();
+  await expect(page.locator("#organizer-controls")).toBeHidden();
+  send(state([bob], "b"));
+  await expect(roster).toHaveText(["Bob (organizer)"]);
+  await expect(page.getByText("Participants: 1")).toBeVisible();
+  await expect(page.getByLabel("Session share link")).toHaveValue(page.url());
+  await expect(page.locator("#organizer-controls")).toBeVisible();
+});
+
+test("organizer sends reveal and reset actions and follows server state", async ({ page }) => {
+  await enter(page);
+  welcome();
+  send(state([alice]));
+  const reveal = page.getByRole("button", { name: "REVEAL VOTES" });
+  const reset = page.getByRole("button", { name: "RESET VOTES" });
+  await expect(reveal).toBeEnabled();
+  await expect(reset).toBeDisabled();
+  send(state([alice, { ...bob, hasVoted: true }]));
+  await expect(reset).toBeEnabled();
+  send(state([alice]));
+  await expect(reset).toBeDisabled();
+  const voted = { ...alice, hasVoted: true };
+  send(state([voted]));
+  await expect(reset).toBeEnabled();
+  await reveal.click();
+  await expect.poll(() => actions).toEqual([{ type: "reveal" }]);
+  send(state([voted], "a", { a: "5" }));
+  await expect(reveal).toBeDisabled();
+  await reset.click();
+  await expect.poll(() => actions).toEqual([{ type: "reveal" }, { type: "reset" }]);
+  send(state([alice]));
+  await expect(reset).toBeDisabled();
+  await expect(reveal).toBeEnabled();
+  send(state([alice], "a", {}));
+  await expect(reset).toBeEnabled();
+});
+
+test("voting and revealed results follow successive snapshots", async ({ page }) => {
+  await enter(page);
+  welcome();
+  send(state([alice, bob]));
+  const summary = page.locator("#round-summary");
+  const cards = page.locator(".vote-card");
+  await expect(summary).toBeHidden();
+  await page.getByRole("button", { name: "5", exact: true }).click();
+  await expect.poll(() => actions).toEqual([{ type: "vote", value: "5" }]);
+  send(state([{ ...alice, hasVoted: true }, { ...bob, hasVoted: true }]));
+  await expect(page.getByText("Your vote is submitted. You can change it before reveal.")).toBeVisible();
+  await expect(summary).toBeHidden();
+  send(state([{ ...alice, hasVoted: true }, { ...bob, hasVoted: true }], "a", { a: "5", b: "8" }));
+  await expect(summary).toBeVisible();
+  await expect(summary.locator("li")).toHaveText(["Alice5", "Bob8"]);
+  for (const card of await cards.all()) await expect(card).toBeDisabled();
+  send(state([{ ...bob, hasVoted: true }], "b", { b: "8" }));
+  await expect(summary.locator("li")).toHaveText(["Bob8"]);
+  send(state([bob], "b"));
+  await expect(summary).toBeHidden();
+  await expect(summary.locator("li")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "5", exact: true })).toBeEnabled();
+});
+
+test("surface service and unsupported responses without leaving the session", async ({ page }) => {
+  await enter(page);
+  welcome();
+  send(state([alice]));
+  for (const [message, text] of [
+    [{ type: "error", message: "Votes are already revealed" }, "Votes are already revealed"],
+    [{ type: "error" }, "invalid error response"],
+    [{ type: "unknown" }, "unsupported response"]
+  ]) {
+    send(message);
+    await expect(page.getByRole("status")).toContainText(text);
+    await expect(page.getByRole("listitem")).toHaveText("Alice (organizer)");
+  }
+});
+
+for (const payload of ["not JSON", "null", '{"type":"welcome"}', '{"type":"state"}']) {
+  test(`reconnect after invalid response: ${payload}`, async ({ page }) => {
+    await page.clock.install();
+    await enter(page);
+    sockets[0].send(payload);
+    await expect(page.getByRole("status")).toContainText("Connection lost");
+    await page.clock.fastForward(1000);
+    await expect.poll(() => sockets.length).toBe(2);
+  });
+}
+
+test("reconnect with a fresh identity without retaining organizer privileges", async ({ page }) => {
+  await page.clock.install();
+  await enter(page, "Alice", room);
+  welcome();
+  send(state([{ ...alice, hasVoted: true }, bob]));
+  await expect(page.getByRole("button", { name: "RESET VOTES" })).toBeEnabled();
+  await sockets[0].close({ code: 1001, reason: "server_shutdown" });
+  await expect(page.locator("#session-view")).toBeHidden();
+  await page.clock.fastForward(1000);
+  await expect.poll(() => sockets.length).toBe(2);
+  expect(sockets[1].url()).toBe(sockets[0].url());
+  welcome("c");
+  await expect(page.locator("#session-view")).toBeHidden();
+  send(state([bob, { ...alice, id: "c" }], "b"));
+  await expect(page.getByRole("listitem")).toHaveText(["Bob (organizer)", "Alice"]);
+  await expect(page.locator("#organizer-controls")).toBeHidden();
+  await expect(page.getByLabel("Session share link")).toBeHidden();
+  expect(actions).toEqual([]);
+  send(state([{ ...alice, id: "c" }], "c"));
+  await expect(page.getByRole("button", { name: "RESET VOTES" })).toBeDisabled();
+});
+
+test("back off five times then allow a manual retry", async ({ page }) => {
+  await page.clock.install({ time: new Date("2025-01-01T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2025-01-01T00:01:00Z"));
+  await enter(page);
+  for (const seconds of [1, 2, 4, 8, 16]) {
+    const count = sockets.length;
+    await sockets.at(-1).close();
+    await expect(page.getByRole("status")).toContainText(`Trying again in ${seconds} seconds`);
+    await page.clock.fastForward(seconds * 1000 - 1);
+    expect(sockets).toHaveLength(count);
+    await page.clock.fastForward(1);
+    await expect.poll(() => sockets.length).toBe(count + 1);
+  }
+  await sockets.at(-1).close();
+  await expect(page.getByText("Disconnected", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "TRY CONNECTION AGAIN" }).click();
+  await expect.poll(() => sockets.length).toBe(7);
+  welcome();
+  send(state([alice]));
+  await expect(page.getByRole("listitem")).toHaveText("Alice (organizer)");
+});
