@@ -40,6 +40,14 @@ function welcome(userId = "a") {
   send({ type: "welcome", userId });
 }
 
+async function tabTo(page, locator, limit = 20) {
+  for (let index = 0; index < limit; index += 1) {
+    await page.keyboard.press("Tab");
+    if (await locator.evaluate(element => element === document.activeElement)) return;
+  }
+  throw new Error(`Could not reach ${await locator.getAttribute("id")} with Tab`);
+}
+
 test("create a room, wait for the snapshot and copy the invitation", async ({ page, baseURL }) => {
   await page.addInitScript(() => {
     navigator.clipboard.writeText = async text => { window.copied = text; };
@@ -56,6 +64,55 @@ test("create a room, wait for the snapshot and copy the invitation", async ({ pa
   await page.getByRole("button", { name: "COPY LINK" }).click();
   await expect(page.getByRole("status")).toContainText("Session link copied");
   expect(await page.evaluate(() => window.copied)).toBe(invite);
+});
+
+test("complete the core session actions with keyboard controls", async ({ page }) => {
+  await page.goto("/");
+  const name = page.getByLabel("Your display name");
+  await name.fill("Alice");
+  await name.press("Tab");
+  await expect(page.getByRole("button", { name: "CREATE SESSION" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status")).toContainText("Waiting for the session state");
+  welcome();
+  send(state([alice]));
+
+  const vote = page.getByRole("button", { name: "5", exact: true });
+  await tabTo(page, vote);
+  await expect(vote).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => actions).toEqual([{ type: "vote", value: "5" }]);
+
+  send(state([{ ...alice, hasVoted: true }]));
+  const reveal = page.getByRole("button", { name: "REVEAL VOTES" });
+  await tabTo(page, reveal);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => actions).toEqual([
+    { type: "vote", value: "5" },
+    { type: "reveal" }
+  ]);
+
+  send(state([{ ...alice, hasVoted: true }], "a", { a: "5" }));
+  const reset = page.getByRole("button", { name: "RESET VOTES" });
+  await expect(page.getByRole("button", { name: "5", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "8", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await tabTo(page, reset);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => actions).toEqual([
+    { type: "vote", value: "5" },
+    { type: "reveal" },
+    { type: "reset" }
+  ]);
+});
+
+test("join a session with keyboard controls", async ({ page }) => {
+  await page.goto(`/?room=${room}`);
+  const name = page.getByLabel("Your display name");
+  await name.fill("Bob");
+  await name.press("Enter");
+  await expect(page.getByRole("status")).toContainText("Waiting for the session state");
+  await expect.poll(() => sockets).toHaveLength(1);
+  expect(new URL(sockets[0].url()).searchParams.get("room")).toBe(room);
 });
 
 test("select the invitation for manual copying when clipboard access fails", async ({ page }) => {
