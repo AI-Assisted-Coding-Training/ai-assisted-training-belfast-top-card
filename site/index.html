@@ -21,6 +21,23 @@
 
     html { min-height: 100%; }
 
+    .skip-link {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      z-index: 10;
+      padding: 8px 12px;
+      color: var(--ink);
+      background: var(--yellow);
+      border: 3px solid var(--ink);
+      font: bold 12px "Courier New", monospace;
+      transform: translateY(-160%);
+    }
+
+    .skip-link:focus {
+      transform: translateY(0);
+    }
+
     body {
       margin: 0;
       min-height: 100vh;
@@ -235,7 +252,11 @@
     }
 
     button:active { border-style: inset; transform: translate(1px, 1px); }
-    button:focus-visible, input:focus-visible { outline: 3px solid var(--pink); outline-offset: 2px; }
+    a:focus-visible, button:focus-visible, input:focus-visible {
+      outline: 3px solid var(--ink);
+      outline-offset: 3px;
+      box-shadow: 0 0 0 6px var(--pink);
+    }
 
     .form-note {
       min-height: 18px;
@@ -359,6 +380,13 @@
       font: bold 15px "Courier New", monospace;
     }
     .hero h1 { font-size: clamp(3.2rem, 11vw, 6.4rem); }
+    .vote-card[aria-pressed="true"] {
+      color: var(--white);
+      background: var(--purple);
+      border-color: var(--white);
+      box-shadow: inset 0 0 0 2px var(--yellow);
+    }
+    .vote-card[aria-pressed="true"]:disabled { opacity: 1; }
 
     footer {
       display: flex;
@@ -375,6 +403,15 @@
     @keyframes scroll { from { transform: translateX(100%); } to { transform: translateX(-100%); } }
     @keyframes blink { 50% { opacity: 0; } }
 
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+      }
+    }
+
     @media (max-width: 680px) {
       .site-frame { width: min(100% - 14px, 940px); margin-top: 7px; }
       .top-bar { align-items: flex-start; flex-direction: column; gap: 3px; }
@@ -389,7 +426,8 @@
   </style>
 </head>
 <body>
-  <main class="site-frame">
+  <a class="skip-link" href="#app-status">Skip to session content</a>
+  <main class="site-frame" id="main-content">
     <header class="top-bar">
       <span>TOP CARD // Planning Poker</span>
       <span><strong>Status:</strong> <span id="connection-label">Ready</span></span>
@@ -401,7 +439,7 @@
       <h2>Make room for <span>great estimates.</span><br>Start a session and bring your team along.</h2>
     </section>
 
-    <p class="app-status" id="app-status" role="status" aria-live="polite"></p>
+    <p class="app-status" id="app-status" role="status" aria-live="polite" tabindex="-1"></p>
     <button id="retry-button" type="button" hidden>TRY CONNECTION AGAIN</button>
 
     <section class="content entry-content" id="entry-view" aria-labelledby="entry-title">
@@ -413,7 +451,7 @@
           <p id="home-link-container" hidden><a href="./">Start a new session</a></p>
           <form id="entry-form">
             <label for="display-name">YOUR DISPLAY NAME:</label>
-            <input id="display-name" name="name" type="text" autocomplete="name" required>
+            <input id="display-name" name="name" type="text" autocomplete="name" aria-describedby="entry-description" required>
             <button type="submit" id="entry-submit">CREATE SESSION</button>
           </form>
         </div>
@@ -427,7 +465,7 @@
           <div class="window-body">
             <h2 id="session-title">Estimation session</h2>
             <p>Session code: <span class="session-id" id="session-id"></span></p>
-            <p id="role-summary"></p>
+            <p id="role-summary" aria-live="polite"></p>
             <section id="share-section" hidden aria-labelledby="share-heading">
               <h3 id="share-heading">Invite your team</h3>
               <p>Share this link so participants can join the same session.</p>
@@ -436,14 +474,14 @@
                 <button id="copy-link" type="button">COPY LINK</button>
               </div>
             </section>
-            <div class="organizer-controls" id="organizer-controls" hidden>
-              <h3>Organizer controls</h3>
+            <div class="organizer-controls" id="organizer-controls" hidden aria-labelledby="organizer-controls-heading">
+              <h3 id="organizer-controls-heading">Organizer controls</h3>
               <button id="reveal-button" type="button">REVEAL VOTES</button>
               <button id="reset-button" type="button">RESET VOTES</button>
             </div>
             <section class="voting-panel" aria-labelledby="voting-heading">
               <h3 id="voting-heading">Your estimate</h3>
-              <div class="vote-cards" id="vote-cards">
+              <div class="vote-cards" id="vote-cards" role="group" aria-labelledby="voting-heading" aria-describedby="vote-state">
                 <button class="vote-card" type="button" data-vote="1">1</button>
                 <button class="vote-card" type="button" data-vote="2">2</button>
                 <button class="vote-card" type="button" data-vote="3">3</button>
@@ -459,12 +497,12 @@
         <aside class="window">
           <div class="window-title">TEAM_ROSTER.TXT</div>
           <div class="window-body">
-            <p id="participant-count">Participants: 0</p>
+            <p id="participant-count" aria-live="polite">Participants: 0</p>
             <ul class="participant-list" id="participant-list"></ul>
           </div>
         </aside>
 
-        <article class="window round-summary" id="round-summary" hidden aria-labelledby="round-summary-title">
+        <article class="window round-summary" id="round-summary" hidden aria-labelledby="round-summary-title" aria-live="polite">
           <div class="window-title">ROUND_RESULTS.TXT</div>
           <div class="window-body">
             <h3 id="round-summary-title">Revealed round results</h3>
@@ -503,6 +541,7 @@
     let socket = null;
     let reconnectAttempts = 0;
     let reconnectTimer = null;
+    let ownVote = null;
 
     function setStatus(message, kind = "info") {
       appStatus.textContent = message;
@@ -536,6 +575,7 @@
       clearTimeout(reconnectTimer);
       userId = null;
       roomState = null;
+      ownVote = null;
       entryView.hidden = true;
       sessionView.hidden = true;
       retryButton.hidden = true;
@@ -628,6 +668,7 @@
         socket = null;
         userId = null;
         roomState = null;
+        ownVote = null;
         sessionView.hidden = true;
         scheduleReconnect();
       });
@@ -736,9 +777,20 @@
       }
 
       const ownUser = participants.find((participant) => participant && participant.id === userId);
+      if (roomState.revealed) {
+        ownVote = roomState.votes && typeof roomState.votes[userId] === "string"
+          ? roomState.votes[userId]
+          : null;
+      } else if (!ownUser || !ownUser.hasVoted) {
+        ownVote = null;
+      }
       const voteButtons = Array.from(document.querySelectorAll(".vote-card"));
       voteButtons.forEach((button) => {
         button.disabled = roomState.revealed || (button.dataset.vote === "skip" && Boolean(ownUser && ownUser.hasVoted));
+        button.setAttribute(
+          "aria-pressed",
+          String(ownVote === button.dataset.vote)
+        );
       });
 
       const voteState = document.getElementById("vote-state");
@@ -772,6 +824,7 @@
         setStatus("Voting is locked until the organizer resets the round.", "error");
         return;
       }
+      ownVote = value;
       socket.send(JSON.stringify({ type: "vote", value }));
     }
 
