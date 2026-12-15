@@ -756,6 +756,10 @@
         setStatus("Not connected. Please wait while the session reconnects.", "error");
         return;
       }
+      if (type === "reset" && roomState?.hostId !== userId) {
+        setStatus("Only the organizer can reset votes.", "error");
+        return;
+      }
       socket.send(JSON.stringify({ type }));
     }
 
