@@ -303,6 +303,31 @@
     }
     .organizer-controls h3 { flex-basis: 100%; margin: 0; }
     button:disabled { cursor: not-allowed; opacity: .58; }
+    .voting-panel {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 2px dashed #b12b8d;
+    }
+    .voting-panel h3 { margin: 0 0 10px; }
+    .vote-cards {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(44px, 1fr));
+      gap: 7px;
+    }
+    .vote-card {
+      min-height: 52px;
+      padding: 6px 4px;
+      color: var(--ink);
+      background: var(--yellow);
+      border: 3px outset #fffca8;
+      font-size: 16px;
+    }
+    .vote-card.skip { background: var(--aqua); }
+    .vote-state {
+      min-height: 20px;
+      margin: 10px 0 0;
+      font: bold 12px "Courier New", monospace;
+    }
     .session-id {
       overflow-wrap: anywhere;
       color: #a00059;
@@ -363,7 +388,7 @@
           <p id="home-link-container" hidden><a href="./">Start a new session</a></p>
           <form id="entry-form">
             <label for="display-name">YOUR DISPLAY NAME:</label>
-            <input id="display-name" name="name" type="text" maxlength="32" autocomplete="name" required>
+            <input id="display-name" name="name" type="text" autocomplete="name" required>
             <button type="submit" id="entry-submit">CREATE SESSION</button>
           </form>
         </div>
@@ -391,6 +416,18 @@
               <button id="reveal-button" type="button">REVEAL VOTES</button>
               <button id="reset-button" type="button">RESET VOTES</button>
             </div>
+            <section class="voting-panel" aria-labelledby="voting-heading">
+              <h3 id="voting-heading">Your estimate</h3>
+              <div class="vote-cards" id="vote-cards">
+                <button class="vote-card" type="button" data-vote="1">1</button>
+                <button class="vote-card" type="button" data-vote="2">2</button>
+                <button class="vote-card" type="button" data-vote="3">3</button>
+                <button class="vote-card" type="button" data-vote="5">5</button>
+                <button class="vote-card" type="button" data-vote="8">8</button>
+                <button class="vote-card skip" type="button" data-vote="skip">SKIP</button>
+              </div>
+              <p class="vote-state" id="vote-state" aria-live="polite"></p>
+            </section>
           </div>
         </article>
 
@@ -603,14 +640,20 @@
       const participants = roomState.users;
       const participantList = document.getElementById("participant-list");
       participantList.replaceChildren();
+      const nameCounts = new Map();
+      participants.forEach((participant) => {
+        if (!participant || typeof participant.name !== "string") return;
+        nameCounts.set(participant.name, (nameCounts.get(participant.name) || 0) + 1);
+      });
       participants.forEach((participant) => {
         if (!participant || typeof participant.name !== "string" || typeof participant.id !== "string") {
           return;
         }
         const item = document.createElement("li");
-        item.textContent = participant.id === roomState.hostId
-          ? `${participant.name} (organizer)`
-          : participant.name;
+        const duplicateSuffix = nameCounts.get(participant.name) > 1
+          ? ` (${participant.id})`
+          : "";
+        item.textContent = `${participant.name}${duplicateSuffix}${participant.id === roomState.hostId ? " (organizer)" : ""}`;
         participantList.append(item);
       });
       document.getElementById("participant-count").textContent = `Participants: ${participants.length}`;
@@ -618,6 +661,21 @@
       document.getElementById("reveal-button").disabled = roomState.revealed;
       document.getElementById("reset-button").disabled = !roomState.revealed
         && !participants.some((participant) => participant && participant.hasVoted);
+
+      const ownUser = participants.find((participant) => participant && participant.id === userId);
+      const voteButtons = Array.from(document.querySelectorAll(".vote-card"));
+      voteButtons.forEach((button) => {
+        button.disabled = roomState.revealed || (button.dataset.vote === "skip" && Boolean(ownUser && ownUser.hasVoted));
+      });
+
+      const voteState = document.getElementById("vote-state");
+      if (roomState.revealed) {
+        voteState.textContent = "Votes revealed. Voting is locked until the organizer resets the round.";
+      } else if (ownUser && ownUser.hasVoted) {
+        voteState.textContent = "Your vote is submitted. You can change it before reveal.";
+      } else {
+        voteState.textContent = "Choose a card or skip. A submitted vote cannot be withdrawn.";
+      }
     }
 
     function sendHostAction(type) {
@@ -626,6 +684,18 @@
         return;
       }
       socket.send(JSON.stringify({ type }));
+    }
+
+    function sendVote(value) {
+      if (!socket || socket.readyState !== WebSocket.OPEN) {
+        setStatus("Not connected. Please wait while the session reconnects.", "error");
+        return;
+      }
+      if (!roomState || roomState.revealed) {
+        setStatus("Voting is locked until the organizer resets the round.", "error");
+        return;
+      }
+      socket.send(JSON.stringify({ type: "vote", value }));
     }
 
     document.getElementById("copy-link").addEventListener("click", async () => {
@@ -642,6 +712,16 @@
 
     document.getElementById("reveal-button").addEventListener("click", () => sendHostAction("reveal"));
     document.getElementById("reset-button").addEventListener("click", () => sendHostAction("reset"));
+    document.querySelectorAll(".vote-card").forEach((button) => {
+      button.addEventListener("click", () => {
+        if (button.dataset.vote === "skip") {
+          document.getElementById("vote-state").textContent =
+            "To skip, do not choose a card. Earlier submitted votes cannot be withdrawn.";
+          return;
+        }
+        sendVote(button.dataset.vote);
+      });
+    });
     retryButton.addEventListener("click", () => {
       reconnectAttempts = 0;
       connect();
